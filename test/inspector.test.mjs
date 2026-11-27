@@ -240,6 +240,33 @@ test('analysis: namespaced tools and code-mode calls (Codex 0.167 shapes)', () =
   assert.equal(a.segments.find((s) => s.kind === 'tool_output').text, 'Script completed\n\nanswer');
 });
 
+test('analysis: untagged memory blocks, non-string instructions and unattributed fields', () => {
+  const body = baseBody({ input: [
+    { type: 'message', role: 'developer', content: [
+      { type: 'input_text', text: '## Memory\nYou have access to a memory folder with guidance from prior runs.' },
+      { type: 'input_text', text: 'TEAM MODE ACTIVE: level full.' },
+    ] },
+    user('hi'),
+  ] });
+  body.instructions = [{ type: 'message', role: 'system', content: [{ type: 'input_text', text: 'You are Codex.' }] }];
+  body.vendor_context = { policy: 'x'.repeat(600) };
+  const a = analyzeRequest(body);
+  assert.deepEqual(a.segments.filter((s) => s.kind === 'base_instructions').map((s) => [s.ptr, s.text]), [['/instructions/0', 'You are Codex.']]);
+  const mem = a.segments.find((s) => s.kind === 'memories');
+  assert.equal(mem.category, 'personal');
+  assert.equal(mem.label, 'Memory instructions');
+  assert.equal(a.segments.find((s) => s.text.startsWith('TEAM MODE')).category, 'harness');
+  const extra = a.segments.find((s) => s.kind === 'unattributed');
+  assert.equal(extra.label, 'Request field “vendor_context”');
+  assert.equal(extra.ptr, '/vendor_context');
+  // A custom rule moves a team block to the right source.
+  const b = analyzeRequest(body, { rules: [{ match: '^TEAM MODE ACTIVE', category: 'personal', label: 'Team mode' }] });
+  assert.deepEqual([b.segments.find((s) => s.text.startsWith('TEAM MODE')).category, b.segments.find((s) => s.text.startsWith('TEAM MODE')).label], ['personal', 'Team mode']);
+
+  const obj = analyzeRequest({ ...baseBody({ input: [user('hi')] }), instructions: { text: 'Base text', provenance: 'model' } });
+  assert.equal(obj.segments.find((s) => s.kind === 'base_instructions').text, 'Base text');
+});
+
 test('session: totals, timeline and findings', async () => {
   const { body } = await api('sessions');
   const row = body.sessions.find((s) => s.key === 'sess-0001');
@@ -380,6 +407,7 @@ test('report and settings', async () => {
   assert.match(report.body, /mcp__jira__search_issues/);
   assert.ok(!report.body.includes('Why does the export endpoint'), 'no prompt text in the report');
   assert.match(report.body, /placeholder prices/);
+  assert.match(report.body, /Reported input vs\. captured estimate \| ×1\.\d\d/);
 
   const saved = await api('settings', { method: 'PUT', headers: { 'content-type': 'application/json', 'x-ai-inspector': '1' }, body: JSON.stringify({ prices: [{ match: 'gpt-test*', input: 2, cachedInput: 0.2, output: 8 }] }) });
   assert.equal(saved.status, 200);

@@ -8,6 +8,14 @@
 import { classifyText, splitChildren } from './rules.mjs';
 import { countTokens, hashText } from './tokens.mjs';
 
+/** Top-level request fields that are either attributed elsewhere or never reach the model as prompt. */
+const ACCOUNTED = new Set([
+  'model', 'instructions', 'input', 'messages', 'tools', 'tool_choice', 'parallel_tool_calls', 'reasoning', 'reasoning_effort',
+  'store', 'stream', 'stream_options', 'include', 'prompt_cache_key', 'prompt_cache_retention', 'text', 'response_format',
+  'service_tier', 'max_output_tokens', 'max_tokens', 'max_completion_tokens', 'metadata', 'client_metadata', 'user',
+  'safety_identifier', 'temperature', 'top_p', 'truncation', 'previous_response_id', 'background',
+]);
+
 const IMAGE_TOKENS = 1000; // unknown without decoding the image; flagged approx
 
 function escapePtr(key) {
@@ -246,11 +254,17 @@ export function analyzeRequest(body, opts = {}) {
   const isResponses = !isChat && (body.input !== undefined || body.instructions !== undefined);
   const api = isResponses ? 'responses' : isChat ? 'chat' : 'other';
 
-  if (typeof body.instructions === 'string' && body.instructions) {
-    makeSegment(segments, {
-      ptr: '/instructions', role: 'system', category: 'instructions', kind: 'base_instructions',
-      label: 'Base instructions', text: body.instructions,
-    });
+  // `instructions` is normally a string, but the API also accepts a list of
+  // items, and a gateway-specific client may send an object.
+  const instr = body.instructions;
+  const baseSeg = (ptr, text) => text && makeSegment(segments, {
+    ptr, role: 'system', category: 'instructions', kind: 'base_instructions', label: 'Base instructions', text,
+  });
+  if (typeof instr === 'string') baseSeg('/instructions', instr);
+  else if (Array.isArray(instr)) {
+    instr.forEach((item, idx) => baseSeg(`/instructions/${idx}`, typeof item === 'string' ? item : partsText(item?.content ?? item?.text ?? item).text));
+  } else if (instr && typeof instr === 'object') {
+    baseSeg('/instructions', typeof instr.text === 'string' ? instr.text : JSON.stringify(instr));
   }
   addTools(segments, body.tools, '/tools', null);
   if (isResponses) addResponsesInput(segments, body.input, rules);
@@ -262,6 +276,18 @@ export function analyzeRequest(body, opts = {}) {
       ptr: body.text?.format?.schema ? '/text/format/schema' : '/response_format/json_schema/schema',
       category: 'harness', kind: 'output_schema', label: 'Output schema',
       text: JSON.stringify(schema), meta: { json: true }, children: null,
+    });
+  }
+
+  // Anything sizeable that was not attributed above is still shown, so no part
+  // of the request can go uncounted without a trace.
+  for (const [key, value] of Object.entries(body)) {
+    if (ACCOUNTED.has(key) || value == null) continue;
+    const text = typeof value === 'string' ? value : JSON.stringify(value);
+    if (text.length < 400) continue;
+    makeSegment(segments, {
+      ptr: `/${escapePtr(key)}`, category: 'harness', kind: 'unattributed', label: `Request field “${key}”`,
+      text, meta: { json: typeof value !== 'string', field: key }, children: null,
     });
   }
 

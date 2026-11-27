@@ -363,6 +363,24 @@ export function buildSession(key, items, settings) {
     });
   }
 
+  // How far reported input is from what the captured request adds up to.
+  const calibration = { median: scales.length ? median(scales) : null, min: scales.length ? Math.min(...scales) : null, max: scales.length ? Math.max(...scales) : null };
+  if (calibration.median != null && (calibration.median > 1.4 || calibration.median < 0.7)) {
+    const over = calibration.median > 1.4;
+    findings.push({
+      id: 'calibration',
+      level: 'medium',
+      title: over
+        ? `The gateway reports ${Math.round((calibration.median - 1) * 100)}% more input than the captured requests add up to`
+        : `The captured requests add up to more than the gateway reports (factor ${calibration.median.toFixed(2)})`,
+      detail: over
+        ? 'Requests are captured exactly as Codex sends them, so tokens beyond that come from somewhere else: content the gateway or provider adds before the model sees the prompt (a policy or system message, for example), or a part of the request this tool does not count well. Content added at the start of the prompt also changes what can be cached. Per-chunk figures are scaled up to match, so treat them as shares, not absolute sizes.'
+        : 'The tokenizer estimate is higher than the reported input. The gateway may be reporting usage for a different model or tokenizer, or under-reporting. Per-chunk figures are scaled down to match, so treat them as shares, not absolute sizes.',
+      tokens: 0,
+      items: [],
+    });
+  }
+
   const first = items[0]?.summary;
   return {
     key,
@@ -384,6 +402,7 @@ export function buildSession(key, items, settings) {
     toolOutputs,
     duplicates,
     cacheEvents,
+    calibration,
   };
 }
 

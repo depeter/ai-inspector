@@ -114,6 +114,16 @@ export function classifyText(role, text, userRules) {
     if (/^\s*You are (Codex|ChatGPT|a coding agent|an? )/i.test(text) && text.length > 2000) {
       return { category: 'instructions', kind: 'base_instructions', label: 'Base instructions' };
     }
+    // Some injected blocks carry no tag and simply open with a heading.
+    const heading = /^\s*#{1,3}\s+([^\n]{1,80})/.exec(text);
+    if (heading) {
+      const title = heading[1].trim();
+      if (/^memor(y|ies)\b/i.test(title)) return { category: 'personal', kind: 'memories', label: 'Memory instructions' };
+      if (/^skills?\b/i.test(title)) return { category: 'skills', kind: 'skills_catalog', label: 'Skills catalog' };
+      if (/^(plugins?|apps?|connectors?)\b/i.test(title)) return { category: 'skills', kind: 'plugins', label: title };
+      if (/^(personali[sz]ation|personality|custom instructions|about the user)\b/i.test(title)) return { category: 'personal', kind: 'personalization', label: title };
+      return { category: 'harness', kind: 'developer_note', label: `Developer note: ${snippet(title, 50)}` };
+    }
     return { category: 'harness', kind: 'developer_note', label: `Developer note: ${snippet(text, 40)}` };
   }
 

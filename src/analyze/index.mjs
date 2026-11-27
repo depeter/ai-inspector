@@ -6,7 +6,7 @@ import { analyzeResponse } from './response.mjs';
 import { hashText } from './tokens.mjs';
 import { CATEGORIES } from './rules.mjs';
 
-export const ANALYSIS_VERSION = 4;
+export const ANALYSIS_VERSION = 5;
 
 function header(pairs, name) {
   const n = name.toLowerCase();

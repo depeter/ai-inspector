@@ -31,6 +31,7 @@ export function sessionReport(session, { settings, tokenizer }) {
     ['Output tokens', `${n0(t.output)} (of which reasoning ${n0(t.reasoning)})`],
     ['Estimated cost', `${money(t.cost, cur)}${session.placeholderPrices ? ' (placeholder prices)' : ''}`],
     ['Fixed overhead per request', `${n0(session.fixed.tokens)} tokens (${pct(session.fixed.share)} of the median request)`],
+    ['Reported input vs. captured estimate', session.calibration?.median == null ? 'no usage reported' : `×${session.calibration.median.toFixed(2)} (median; range ${session.calibration.min.toFixed(2)} to ${session.calibration.max.toFixed(2)})`],
   ]));
 
   out.push('## What each request is made of');
