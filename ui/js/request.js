@@ -80,7 +80,7 @@ function compositionPanel(d, ui, rerender) {
 
   const filterInput = h('input', { type: 'search', placeholder: 'Find in chunks', value: ui.filter, 'aria-label': 'Find in chunks', oninput: (e) => {
     ui.filter = e.target.value;
-    rerender({ keepFocus: 'filter' });
+    rerender({ keepFocus: 'filter', resetScroll: true });
   } });
   filterInput.dataset.focus = 'filter';
 
@@ -108,8 +108,8 @@ function compositionPanel(d, ui, rerender) {
       h('div', { class: 'tree-tools' },
         filterInput,
         h('div', { class: 'seg-toggle', role: 'group', 'aria-label': 'Chunk order' },
-          h('button', { 'aria-pressed': String(ui.mode === 'source'), onclick: () => { ui.mode = 'source'; rerender(); } }, 'By source'),
-          h('button', { 'aria-pressed': String(ui.mode === 'order'), onclick: () => { ui.mode = 'order'; rerender(); } }, 'In order'))),
+          h('button', { 'aria-pressed': String(ui.mode === 'source'), onclick: () => { ui.mode = 'source'; rerender({ resetScroll: true }); } }, 'By source'),
+          h('button', { 'aria-pressed': String(ui.mode === 'order'), onclick: () => { ui.mode = 'order'; rerender({ resetScroll: true }); } }, 'In order'))),
       tree),
     viewer);
 }
@@ -256,7 +256,7 @@ export async function requestView(id, query, { navigate }) {
         ui.seg = b.from;
         ui.child = null;
         ui.filter = '';
-        render();
+        render({ reveal: true });
       },
     }),
     h('div', { class: 'strip-scale' }, h('span', null, '0'), h('span', null, `${num(total)} tokens${d.est.scale ? '' : ' (estimate)'}`)));
@@ -275,6 +275,9 @@ export async function requestView(id, query, { navigate }) {
     } }, label, count ? h('span', { class: 'count' }, num(count)) : null)));
     renderStrip();
     const caret = opts.keepFocus ? document.activeElement?.selectionStart : null;
+    // Rebuilding the panel recreates the chunk list; remember where it was scrolled to.
+    const oldTree = panelHost.querySelector('.tree');
+    const treeScroll = oldTree && !opts.resetScroll && !opts.reveal ? oldTree.scrollTop : null;
     if (ui.tab === 'composition') replace(panelHost, compositionPanel(d, ui, render));
     else if (ui.tab === 'cache') replace(panelHost, cachePanel(d));
     else if (ui.tab === 'response') replace(panelHost, responsePanel(d));
@@ -287,8 +290,13 @@ export async function requestView(id, query, { navigate }) {
         if (caret != null && el.setSelectionRange) el.setSelectionRange(caret, caret);
       }
     }
-    const current = panelHost.querySelector('.tree-row[aria-current="true"]');
-    if (current && !opts.keepFocus) current.scrollIntoView({ block: 'nearest' });
+    const tree = panelHost.querySelector('.tree');
+    if (tree && treeScroll != null) tree.scrollTop = treeScroll;
+    if (tree && opts.reveal) {
+      // Scroll only the list, never the page, to show the selected chunk.
+      const current = tree.querySelector('.tree-row[aria-current="true"]');
+      if (current) tree.scrollTop += current.getBoundingClientRect().top - tree.getBoundingClientRect().top - tree.clientHeight / 3;
+    }
   }
 
   const s = d.session;
@@ -330,5 +338,7 @@ export async function requestView(id, query, { navigate }) {
     segs.length || d.response.status ? [tabBar, panelHost] : null);
   if (!segs.length && ui.tab === 'composition') ui.tab = 'http';
   render();
+  // The view is attached to the page after this returns; reveal a chunk linked to with ?seg= then.
+  if (ui.seg != null) requestAnimationFrame(() => render({ reveal: true }));
   return root;
 }
