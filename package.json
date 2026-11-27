@@ -1,0 +1,21 @@
+{
+  "name": "ai-inspector",
+  "version": "0.1.0",
+  "description": "Local reverse proxy and web UI for inspecting the HTTP requests a Codex client sends to an OpenAI-compatible gateway: prompt composition, cache efficiency, session growth, cost, and edit-and-replay.",
+  "type": "module",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": { "node": ">=20" },
+  "bin": { "ai-inspector": "bin/inspector.mjs" },
+  "scripts": {
+    "start": "node bin/inspector.mjs start",
+    "on": "node bin/inspector.mjs on",
+    "off": "node bin/inspector.mjs off",
+    "status": "node bin/inspector.mjs status",
+    "demo": "node test/demo.mjs",
+    "test": "node --test \"test/*.test.mjs\""
+  },
+  "optionalDependencies": {
+    "gpt-tokenizer": "^4.1.2"
+  }
+}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ai-inspector</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='3' width='5' height='5' rx='1' fill='%23257de0'/%3E%3Crect x='7' y='3' width='3' height='5' rx='1' fill='%23f47230'/%3E%3Crect x='11' y='3' width='4' height='5' rx='1' fill='%236a4ce2'/%3E%3Crect x='1' y='10' width='9' height='2' fill='%2317202b'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <a class="wordmark" href="#/" aria-label="ai-inspector home">
+      <span class="wordmark-strip" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      ai-inspector
+    </a>
+    <div id="capture-status" class="capture-status" role="status"></div>
+    <nav class="topnav">
+      <a href="#/other">Other calls</a>
+      <a href="#/settings">Settings</a>
+    </nav>
+  </header>
+  <div class="layout">
+    <aside class="rail" aria-label="Captured sessions">
+      <div class="rail-head">
+        <h2>Sessions</h2>
+        <span id="rail-count" class="quiet"></span>
+      </div>
+      <div id="rail-list" class="rail-list"></div>
+    </aside>
+    <main id="main" tabindex="-1"></main>
+  </div>
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
