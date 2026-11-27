@@ -29,9 +29,9 @@ function timeline(session) {
     const v = r.error ? 'error' : r.cache.verdict;
     rows.push(h('a', { class: 'tl-row', href: `#/r/${r.id}`, title: r.error || r.cache.note || '' },
       h('span', { class: 'n' }, r.n),
-      strip(r.bands, { max, total: r.input, cached: r.usage ? r.usage.cached : null }),
+      strip(r.bands, { max, total: r.input, cached: r.usage && r.usage.cachedReported !== false ? r.usage.cached : null }),
       h('span', { class: 'num' }, r.inputIsEstimate ? `~${num(r.input)}` : num(r.input)),
-      h('span', { class: 'num' }, r.usage ? `${compact(r.usage.cached)} (${pct(r.cache.hitRate)})` : '–'),
+      h('span', { class: 'num' }, !r.usage ? '–' : r.usage.cachedReported === false ? 'n/a' : `${compact(r.usage.cached)} (${pct(r.cache.hitRate)})`),
       h('span', { class: 'num' }, r.usage ? num(r.usage.output) : '–'),
       h('span', { class: 'num' }, money(r.cost)),
       verdict(v)));
@@ -90,7 +90,7 @@ export async function sessionView(key, { onDeleted } = {}) {
     figures([
       ['Requests', num(t.requests), t.errors ? `${t.errors} failed` : null],
       ['Input tokens', compact(t.input), `${num(t.input)} reported by the gateway`],
-      ['Served from cache', pct(t.hitRate), `${num(t.cached)} tokens`],
+      t.cacheReported === false && t.input ? ['Served from cache', 'Not reported', 'the gateway sends no cached-token count'] : ['Served from cache', pct(t.hitRate), `${num(t.cached)} tokens`],
       ['Output tokens', compact(t.output), t.reasoning ? `${num(t.reasoning)} of them reasoning` : null],
       ['Estimated cost', money(t.cost), s.placeholderPrices ? 'placeholder prices, see Settings' : null],
       ['Fixed overhead', compact(s.fixed.tokens), `per request, ${pct(s.fixed.share)} of the median request`],

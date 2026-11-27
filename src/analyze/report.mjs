@@ -27,7 +27,7 @@ export function sessionReport(session, { settings, tokenizer }) {
   out.push(table(['Measure', 'Value'], [
     ['Requests', n0(t.requests)],
     ['Input tokens (reported)', n0(t.input)],
-    ['Served from cache', `${n0(t.cached)} (${pct(t.hitRate)})`],
+    ['Served from cache', t.cacheReported === false ? 'not reported by the gateway' : `${n0(t.cached)} (${pct(t.hitRate)})`],
     ['Output tokens', `${n0(t.output)} (of which reasoning ${n0(t.reasoning)})`],
     ['Estimated cost', `${money(t.cost, cur)}${session.placeholderPrices ? ' (placeholder prices)' : ''}`],
     ['Fixed overhead per request', `${n0(session.fixed.tokens)} tokens (${pct(session.fixed.share)} of the median request)`],

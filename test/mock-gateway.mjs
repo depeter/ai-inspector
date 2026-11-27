@@ -81,7 +81,7 @@ export function createMockGateway({ requireToken = 'test-token', script = null }
       const outText = JSON.stringify(output);
       const usage = {
         input_tokens: input,
-        input_tokens_details: { cached_tokens: step?.cached ?? cached },
+        ...(body.model === 'gpt-nodetails' ? {} : { input_tokens_details: { cached_tokens: body.model === 'gpt-nocache' ? 0 : step?.cached ?? cached } }),
         output_tokens: estimateTokens(outText),
         output_tokens_details: { reasoning_tokens: step?.reasoning ?? 0 },
         total_tokens: input + estimateTokens(outText),

@@ -30,11 +30,14 @@ export function normalizeUsage(u) {
   const input = u.input_tokens ?? u.prompt_tokens;
   const output = u.output_tokens ?? u.completion_tokens;
   if (input == null && output == null) return null;
-  const cached = u.input_tokens_details?.cached_tokens ?? u.prompt_tokens_details?.cached_tokens ?? u.cached_input_tokens ?? 0;
+  // Gateways differ in where they put this; absent is not the same as zero.
+  const cached = u.input_tokens_details?.cached_tokens ?? u.prompt_tokens_details?.cached_tokens ?? u.cached_input_tokens ??
+    u.cache_read_input_tokens ?? u.cached_tokens ?? u.prompt_cache_hit_tokens ?? null;
   const reasoning = u.output_tokens_details?.reasoning_tokens ?? u.completion_tokens_details?.reasoning_tokens ?? u.reasoning_output_tokens ?? 0;
   return {
     input: input ?? 0,
     cached: cached ?? 0,
+    cachedReported: cached != null,
     output: output ?? 0,
     reasoning: reasoning ?? 0,
     total: u.total_tokens ?? (input ?? 0) + (output ?? 0),

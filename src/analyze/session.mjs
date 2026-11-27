@@ -100,7 +100,9 @@ export function buildSession(key, items, settings) {
     totals.estInput += cal(compact.estTotal);
     earlier.push(compact);
   }
-  totals.hitRate = totals.input > 0 ? totals.cached / totals.input : null;
+  // Did the gateway ever say how much was cached? If not, a hit rate would be fiction.
+  totals.cacheReported = items.some((it) => it.summary.usage && it.summary.usage.cachedReported !== false);
+  totals.hitRate = totals.cacheReported && totals.input > 0 ? totals.cached / totals.input : null;
   totals.cost = priced ? totals.cost : null;
 
   const last = items[items.length - 1];
@@ -287,7 +289,28 @@ export function buildSession(key, items, settings) {
       more: Math.max(0, skills.unused.length - 15),
     });
   }
-  if (totals.input > 0) {
+  const stable = requests.filter((r) => r.cache.relation === 'extends' && r.cache.sharedTokens >= 1024);
+  const savingTotal = cacheEvents.reduce((t, e) => t + (e.saving || 0), 0);
+  if (totals.input > 0 && !totals.cacheReported) {
+    findings.push({
+      id: 'cache',
+      level: 'medium',
+      title: 'The gateway does not report cached tokens',
+      detail: `Usage came back without a cached-token field on all ${n} request${n === 1 ? '' : 's'}, so cache hits cannot be measured from here. Caching may still be happening upstream. ${stable.length} of ${n} requests extended the previous prompt unchanged, so the prompts themselves are cacheable. Ask the gateway owners whether prompt caching is passed through and whether usage details are forwarded, or compare against your billing report.`,
+      tokens: 0,
+      items: [],
+    });
+  } else if (totals.input > 0 && totals.cached === 0 && stable.length >= 2) {
+    const reusable = stable.reduce((t, r) => t + r.cache.sharedTokens, 0);
+    findings.push({
+      id: 'cache',
+      level: 'high',
+      title: `Nothing was served from cache in ${n} requests`,
+      detail: `The gateway reported 0 cached tokens every time, although ${stable.length} of ${n} requests repeated the previous prompt unchanged and only added to it. That rules out your rules, skills and tools as the cause: about ${fmt(reusable)} input tokens were reusable and were billed in full${savingTotal > 0 ? `, roughly ${savingTotal < 1 ? savingTotal.toFixed(3) : savingTotal.toFixed(2)} ${settings.currency || 'USD'} more than cache hits would have cost at the prices in Settings` : ''}. The cause is on the gateway side: it is not caching, it spreads requests over backends that do not share a cache, it changes the start of the prompt before forwarding, or it reports zero regardless. To check, replay one request twice in a row without changes: if the second run is also 0 cached and no faster, caching is not reaching you.`,
+      tokens: reusable,
+      items: cacheEvents.filter((e) => e.verdict === 'break').slice(0, 8).map((e) => ({ label: `Request ${e.n}`, tokens: e.tokens, note: e.note, requestId: e.id })),
+    });
+  } else if (totals.input > 0) {
     const breaks = cacheEvents.filter((e) => e.verdict === 'break').length;
     const misses = cacheEvents.length - breaks;
     findings.push({
@@ -396,7 +419,8 @@ export function sessionRow(key, summaries, settings) {
     input: t.input,
     cached: t.cached,
     output: t.output,
-    hitRate: t.input > 0 ? t.cached / t.input : null,
+    hitRate: summaries.some((s) => s.usage && s.usage.cachedReported !== false) && t.input > 0 ? t.cached / t.input : null,
+    cacheReported: summaries.some((s) => s.usage && s.usage.cachedReported !== false),
     cost: priced ? t.cost : null,
     peakInput: Math.max(0, ...summaries.map((s) => s.usage?.input || 0)),
   };

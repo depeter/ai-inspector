@@ -56,6 +56,19 @@ const MIN_CACHEABLE = 1024;
  * @param fallbackScale used when this request has no reported usage
  */
 export function cacheRecord(cur, earlier, fallbackScale = 1) {
+  const rec = compare(cur, earlier, fallbackScale);
+  if (cur.usage && cur.usage.cachedReported === false) {
+    // The usage block has no cached-token field at all: a hit cannot be told from a miss.
+    rec.verdict = 'unreported';
+    rec.cached = null;
+    rec.hitRate = null;
+    rec.missed = 0;
+    rec.note = `The gateway's usage report has no cached-token field, so a cache hit cannot be told from a miss here.${rec.relation === 'diverged' && rec.reason ? ` Separately, the prompt prefix changed: ${rec.reason}` : ''}`;
+  }
+  return rec;
+}
+
+function compare(cur, earlier, fallbackScale) {
   const scale = cur.scale || fallbackScale || 1;
   const usage = cur.usage;
   const rec = {

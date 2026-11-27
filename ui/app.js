@@ -52,7 +52,7 @@ function renderRail() {
         h('span', null, clock(s.lastTs).slice(0, 5)),
         h('span', null, `${num(s.requests)} req`),
         h('span', null, `${compact(s.input)} in`),
-        h('span', { title: 'Share of input tokens served from cache' }, `${pct(s.hitRate)} cached`),
+        s.cacheReported === false ? h('span', { title: 'The gateway sends no cached-token count' }, 'cache n/a') : h('span', { title: 'Share of input tokens served from cache' }, `${pct(s.hitRate)} cached`),
         s.cost != null ? h('span', null, money(s.cost)) : null),
       h('span', { class: 'rail-meter', title: `${pct(s.hitRate)} of input tokens were served from cache` }, h('i', { style: { width: `${Math.round((s.hitRate || 0) * 100)}%` } }))));
   }

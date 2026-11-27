@@ -140,7 +140,7 @@ function cachePanel(d) {
       h('div', null, h('div', { style: { fontWeight: 600, marginBottom: '2px' } }, verdict(c.verdict)), c.note)),
     figures([
       ['Input tokens', u ? num(u.input) : '–'],
-      ['Served from cache', u ? num(u.cached) : '–', u ? `${pct(c.hitRate)} of input` : null],
+      u && u.cachedReported === false ? ['Served from cache', 'Not reported'] : ['Served from cache', u ? num(u.cached) : '–', u ? `${pct(c.hitRate)} of input` : null],
       ['Reusable prefix', num(c.sharedTokens), c.prevId ? `${num(c.sharedSegments)} chunks identical to the compared request` : 'nothing to compare with'],
       ['Billed in full despite being reusable', num(c.missed), c.missed && d.price ? `${money((c.missed * (d.price.input - (d.price.cachedInput ?? d.price.input))) / 1e6)} more than a cache hit` : null],
       ['Idle before this request', c.idleMs == null ? '–' : duration(c.idleMs)],
@@ -325,7 +325,7 @@ export async function requestView(id, query, { navigate }) {
     d.error ? notice('error', d.error) : null,
     d.summary.kind === 'websocket' ? null : figures([
       ['Input tokens', u ? num(u.input) : `~${num(d.est.total)}`, u ? 'reported by the gateway' : 'estimate, no usage reported'],
-      ['Served from cache', u ? pct(u.input ? u.cached / u.input : null) : '–', u ? `${num(u.cached)} tokens` : null],
+      u && u.cachedReported === false ? ['Served from cache', 'Not reported', 'no cached-token count in the usage'] : ['Served from cache', u ? pct(u.input ? u.cached / u.input : null) : '–', u ? `${num(u.cached)} tokens` : null],
       ['Output tokens', u ? num(u.output) : '–', u && u.reasoning ? `${num(u.reasoning)} reasoning` : null],
       ['Estimated cost', money(d.cost), d.price?.placeholder ? 'placeholder prices' : null],
       d.cache ? ['Cache', verdict(d.error ? 'error' : d.cache.verdict)] : null,

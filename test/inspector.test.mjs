@@ -333,6 +333,37 @@ test('replay: dropping chunks sends a smaller request and stores it apart from t
   assert.equal(src.replays.length, 1);
 });
 
+test('cache: zero caching and unreported caching are diagnosed differently', async () => {
+  const grow = (model, sessionId) => {
+    const h = [...contextItems(), user('Explain the build pipeline.')];
+    const out = [];
+    for (let i = 0; i < 4; i++) {
+      if (i) h.push({ type: 'message', role: 'assistant', content: [{ type: 'output_text', text: `Step ${i}.` }] }, user(`Continue with step ${i + 1}.`));
+      out.push({ body: baseBody({ model, sessionId, input: structuredClone(h) }) });
+    }
+    return out;
+  };
+  await runSession(base, grow('gpt-nocache', 'sess-nocache'), { token: TOKEN });
+  await runSession(base, grow('gpt-nodetails', 'sess-nodetails'), { token: TOKEN });
+
+  const zero = (await api('sessions/sess-nocache')).body.session;
+  assert.equal(zero.totals.cached, 0);
+  assert.equal(zero.totals.cacheReported, true);
+  const f = zero.findings.find((x) => x.id === 'cache');
+  assert.equal(f.level, 'high');
+  assert.match(f.title, /Nothing was served from cache in 4 requests/);
+  assert.match(f.detail, /3 of 4 requests repeated the previous prompt unchanged/);
+  assert.deepEqual(zero.requests.map((r) => r.cache.verdict), ['first', 'miss', 'miss', 'miss']);
+
+  const silent = (await api('sessions/sess-nodetails')).body.session;
+  assert.equal(silent.totals.cacheReported, false);
+  assert.equal(silent.totals.hitRate, null);
+  assert.match(silent.findings.find((x) => x.id === 'cache').title, /does not report cached tokens/);
+  assert.deepEqual(silent.requests.map((r) => r.cache.verdict), ['unreported', 'unreported', 'unreported', 'unreported']);
+  const rows = (await api('sessions')).body.sessions;
+  assert.equal(rows.find((r) => r.key === 'sess-nodetails').cacheReported, false);
+});
+
 test('applyEdits: emptied messages and namespaces are dropped, originals untouched', () => {
   const body = { tools: [{ type: 'namespace', name: 'ns', tools: [{ name: 'a' }, { name: 'b' }] }, { name: 'c' }], input: [...contextItems(), user('hello')] };
   const out = applyEdits(body, { exclude: ['/tools/0/tools/0', '/tools/0/tools/1', '/input/1/content/0', '/input/0/content/1'] });

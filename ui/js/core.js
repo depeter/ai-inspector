@@ -120,6 +120,7 @@ const VERDICTS = {
   break: ['warn', 'Prefix break'],
   first: ['ring', 'First request'],
   unknown: ['ring', 'No usage'],
+  unreported: ['ring', 'Not reported'],
   error: ['warn', 'Failed'],
 };
 export function verdict(v) {
